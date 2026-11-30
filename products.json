@@ -2,7 +2,7 @@
   "products": [
     {
       "id": "omni",
-      "repository": "https://github.com/automagik-dev/omni",
+      "repository": "https://github.com/automagik-si/omni",
       "index": "marketplace/automagik.json",
       "release": {
         "version": "2.261109.2",
@@ -11,14 +11,14 @@
     },
     {
       "id": "automagik",
-      "repository": "https://github.com/automagik-dev/automagik",
+      "repository": "https://github.com/automagik-si/automagik",
       "index": "marketplace/automagik.json",
       "release": {
         "version": "3.113.2",
         "commit": "af1544f0e051e08f2e2398a3ffca3b703eeb218b"
       },
       "vetted": [
-        "https://github.com/automagik-dev/genie",
+        "https://github.com/automagik-si/genie",
         "https://github.com/automagik-genie/dsh-subscriptions"
       ]
     }
