@@ -21,7 +21,7 @@ import { parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index';
 const ROOT = join(import.meta.dir, '..');
 export const INDEX_PATH = join(ROOT, 'index.json');
 export const PRODUCTS_PATH = join(ROOT, 'products.json');
-export const INDEX_URL = 'https://raw.githubusercontent.com/automagik-dev/dsh-marketplace/main/index.json';
+export const INDEX_URL = 'https://raw.githubusercontent.com/automagik-si/dsh-marketplace/main/index.json';
 const CACHE = join(ROOT, '.cache');
 const RELEASE_TAG = /^v(\d+\.\d+\.\d+)$/;
 
@@ -62,7 +62,14 @@ export interface Release {
   timestamp: number;
 }
 
-const sameRepository = (a: string, b: string) => a.replace(/\.git$/, '') === b.replace(/\.git$/, '');
+// automagik-dev moved to automagik-si (#15). GitHub redirects the old name, and the versions listed
+// before the move keep it, so a repository under either name is the same repository.
+const RENAMED = 'https://github.com/automagik-dev/';
+const canonical = (url: string) => {
+  const bare = url.replace(/\.git$/, '');
+  return bare.startsWith(RENAMED) ? `https://github.com/automagik-si/${bare.slice(RENAMED.length)}` : bare;
+};
+const sameRepository = (a: string, b: string) => canonical(a) === canonical(b);
 export const isFrom = (source: IndexVersion['source'] | undefined, repository: string): source is GitSource =>
   source?.type === 'git' && typeof source.url === 'string' && sameRepository(source.url, repository);
 const newestFirst = (a: IndexVersion, b: IndexVersion) => Bun.semver.order(b.version, a.version);
