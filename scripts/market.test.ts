@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index';
-import { INDEX_PATH, INDEX_URL, type Index, PRODUCTS_PATH, type Product, droppedPlugins, followIndex, sourceRepository } from './market';
+import { INDEX_PATH, INDEX_URL, type Index, PRODUCTS_PATH, type Product, droppedPlugins, followIndex, isFrom, sourceRepository } from './market';
 
 const REPO = 'https://github.com/automagik-dev/omni';
 const git = (commit: string, path = 'apps/omni-ui-dsh') => ({ type: 'git', url: REPO, commit, path });
@@ -115,9 +115,32 @@ describe('products side by side', () => {
   it("takes git sources from the products' repositories and the forks they vetted, and nothing else", () => {
     const products: Product[] = JSON.parse(readFileSync(PRODUCTS_PATH, 'utf8')).products;
     expect(products.map((product) => product.id)).toEqual(['omni', 'automagik']);
-    expect(sourceRepository('https://github.com/automagik-dev/automagik.git', products)).toBe(AUTOMAGIK);
+    expect(sourceRepository('https://github.com/automagik-si/automagik.git', products)).toBe('https://github.com/automagik-si/automagik');
     expect(sourceRepository('https://github.com/automagik-genie/dsh-oh-my-claude', products)).toBeNull();
     expect(sourceRepository('https://github.com/someone/dsh-oh-my-claude', products)).toBeNull();
+  });
+});
+
+describe('automagik-dev, renamed automagik-si (#15)', () => {
+  const products: Product[] = JSON.parse(readFileSync(PRODUCTS_PATH, 'utf8')).products;
+  const SI = 'https://github.com/automagik-si/automagik';
+
+  it('takes a version listed under the old name and one under the new as the same repository', () => {
+    expect(sourceRepository('https://github.com/automagik-dev/automagik', products)).toBe(SI);
+    expect(sourceRepository('https://github.com/automagik-dev/automagik.git', products)).toBe(SI);
+    expect(sourceRepository(SI, products)).toBe(SI);
+    expect(sourceRepository('https://github.com/automagik-dev/omni', products)).toBe('https://github.com/automagik-si/omni');
+    expect(sourceRepository('https://github.com/automagik-dev/genie', products)).toBe('https://github.com/automagik-si/genie');
+    const old = { type: 'git', url: 'https://github.com/automagik-dev/automagik', commit: 'a'.repeat(40), path: 'apps/acp-dsh' };
+    expect(isFrom(old, SI)).toBe(true);
+    expect(isFrom({ ...old, url: SI }, 'https://github.com/automagik-dev/automagik')).toBe(true);
+  });
+
+  it('still refuses another owner, a look-alike owner, and another repository', () => {
+    expect(sourceRepository('https://github.com/someone/automagik', products)).toBeNull();
+    expect(sourceRepository('https://github.com/automagik-dev-fork/automagik', products)).toBeNull();
+    expect(sourceRepository('https://github.com/automagik-dev/other', products)).toBeNull();
+    expect(isFrom({ type: 'git', url: 'https://github.com/someone/automagik', commit: 'a'.repeat(40) }, SI)).toBe(false);
   });
 });
 
