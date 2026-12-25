@@ -5,8 +5,8 @@
       "repository": "https://github.com/automagik-dev/omni",
       "index": "marketplace/automagik.json",
       "release": {
-        "version": "2.261224.2",
-        "commit": "f51282063e751295185b824676eb91a525bd674c"
+        "version": "2.261225.2",
+        "commit": "9475363fe0709969d764febba09888a2bab5112a"
       }
     },
     {
