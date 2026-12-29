@@ -21,7 +21,7 @@ import { parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index';
 const ROOT = join(import.meta.dir, '..');
 export const INDEX_PATH = join(ROOT, 'index.json');
 export const PRODUCTS_PATH = join(ROOT, 'products.json');
-export const INDEX_URL = 'https://raw.githubusercontent.com/automagik-dev/dsh-marketplace/main/index.json';
+export const INDEX_URL = 'https://raw.githubusercontent.com/automagik-si/dsh-marketplace/main/index.json';
 const CACHE = join(ROOT, '.cache');
 const RELEASE_TAG = /^v(\d+\.\d+\.\d+)$/;
 
@@ -62,7 +62,14 @@ export interface Release {
   timestamp: number;
 }
 
-const sameRepository = (a: string, b: string) => a.replace(/\.git$/, '') === b.replace(/\.git$/, '');
+// automagik-dev moved to automagik-si (#15). GitHub redirects the old name, and the versions listed
+// before the move keep it, so a repository under either name is the same repository.
+const RENAMED = 'https://github.com/automagik-dev/';
+const canonical = (url: string) => {
+  const bare = url.replace(/\.git$/, '');
+  return bare.startsWith(RENAMED) ? `https://github.com/automagik-si/${bare.slice(RENAMED.length)}` : bare;
+};
+const sameRepository = (a: string, b: string) => canonical(a) === canonical(b);
 export const isFrom = (source: IndexVersion['source'] | undefined, repository: string): source is GitSource =>
   source?.type === 'git' && typeof source.url === 'string' && sameRepository(source.url, repository);
 const newestFirst = (a: IndexVersion, b: IndexVersion) => Bun.semver.order(b.version, a.version);
@@ -149,8 +156,11 @@ export function followIndex(
 export const droppedPlugins = (before: Index, after: Index): string[] =>
   before.plugins.map((plugin) => plugin.name).filter((name) => !after.plugins.some((plugin) => plugin.name === name));
 
+// A product's index lists every version it ever had and grows past Node's default of 1 MiB of output.
+const MAX_OUTPUT = 64 * 1024 * 1024;
+
 function git(cwd: string, args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 }).trim();
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000, maxBuffer: MAX_OUTPUT }).trim();
 }
 function gitOk(cwd: string, args: string[]): boolean {
   try {
@@ -172,12 +182,30 @@ function clone(repository: string): string {
   return dir;
 }
 
+/** Bring the package.json of many versions in one fetch: a blobless clone asks for them one by one otherwise. */
+export function prefetchPackages(dir: string, sources: GitSource[]): void {
+  const blobs = new Set<string>();
+  for (const { commit, path = '.' } of sources) {
+    if (!gitOk(dir, ['cat-file', '-e', `${commit}^{commit}`])) continue; // reported by the check itself
+    const blob = git(dir, ['ls-tree', '--object-only', commit, '--', path === '.' ? 'package.json' : `${path}/package.json`]);
+    if (blob) blobs.add(blob);
+  }
+  if (blobs.size === 0) return;
+  execFileSync('git', ['-c', 'fetch.negotiationAlgorithm=noop', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--filter=blob:none', '--stdin', 'origin'],
+    { cwd: dir, input: [...blobs].join('\n'), stdio: ['pipe', 'ignore', 'pipe'], timeout: 120_000 });
+}
+
 function packageAt(dir: string, commit: string, path: string): Manifest | null {
   try {
     return JSON.parse(git(dir, ['show', `${commit}:${path === '.' ? '' : `${path}/`}package.json`]));
   } catch {
     return null;
   }
+}
+
+/** The text of `path` at `commit`; null only when that commit has no such file. A file that cannot be read throws. */
+export function fileAt(dir: string, commit: string, path: string): string | null {
+  return git(dir, ['ls-tree', '--name-only', commit, '--', path]) === '' ? null : git(dir, ['show', `${commit}:${path}`]);
 }
 
 /** The repository a git source may come from: a product's own, or a fork one of them vetted; null for any other. */
@@ -209,7 +237,12 @@ export function checkIndex(value: unknown, products: Product[]): string[] {
         problems.push(`${at}: git sources come only from the products' repositories or the forks they vetted (${source.url})`);
         continue;
       }
-      if (!clones.has(repository)) clones.set(repository, clone(repository));
+      if (!clones.has(repository)) {
+        const fresh = clone(repository);
+        clones.set(repository, fresh);
+        prefetchPackages(fresh, (value as Index).plugins.flatMap((listed) => listed.versions)
+          .flatMap((listed) => (listed.source.type === 'git' && sourceRepository((listed.source as GitSource).url, products) === repository ? [listed.source as GitSource] : [])));
+      }
       const dir = clones.get(repository) as string;
       if (!gitOk(dir, ['cat-file', '-e', `${source.commit}^{commit}`])) {
         problems.push(`${at}: ${repository} has no commit ${source.commit}`);
@@ -252,11 +285,16 @@ export async function follow(index: Index, products: Product[], say: (line: stri
     const dir = clone(product.repository);
     for (const version of versions) {
       const commit = git(dir, ['rev-parse', `v${version}^{commit}`]);
+      const text = fileAt(dir, commit, product.index);
+      if (text === null) {
+        say(`${product.id} ${version}: no ${product.index}, skipped`);
+        continue;
+      }
       let template: Index;
       try {
-        template = JSON.parse(git(dir, ['show', `${commit}:${product.index}`]));
+        template = JSON.parse(text);
       } catch {
-        say(`${product.id} ${version}: no ${product.index}, skipped`);
+        say(`${product.id} ${version}: ${product.index} is not JSON, skipped`);
         continue;
       }
       const own = template.plugins.filter((plugin) => isFrom(plugin.versions[0]?.source, product.repository));

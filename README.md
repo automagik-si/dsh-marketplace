@@ -33,7 +33,10 @@ Prefer not to set up DSH at all? The [Automagik desktop app](https://github.com/
 | Genie (`@automagik/genie-dsh`) | [Genie](https://github.com/automagik-si/genie), listed by Automagik | Genie joins your Bot team and grants wishes, each in its own git worktree of your project. Needs the Bot team and git. |
 | Omni channels (`@automagik/omni-channels-dsh`) | [Omni](https://github.com/automagik-si/omni) | Link your Omni: its channels, chats and automations, and what each Bot may do there. |
 | Omni canvases (`@automagik/omni-canvas-dsh`) | Omni | Live UI in the chat, drawn from your Omni. |
-| Bring your own AI | vetted by Automagik | Third-party providers (Claude Code, AI subscriptions), each at the version Automagik vetted from a reviewed fork at a pinned commit: no install scripts, no telemetry, credentials in DSH's own store, the source read at that version. |
+| Vault (`@automagik/vault-dsh`) | Automagik | An encrypted store for the secrets that approved Bot commands may read. Password managers such as Bitwarden connect through plugins of their own, which this market does not list yet. |
+| Alex (`@automagik/alex-dsh`) | Automagik | The Automagik Alex models as a provider in DSH: sign in with Automagik ID or use an API key. |
+| Workit Workspace & Office (`@automagik/workit-dsh`) | [Workit](https://github.com/automagik-si/workit), listed by Automagik | Cards for what Workit's MCP server returns: Gmail, Calendar, Drive, Microsoft 365, tracked changes in DOCX and previews before a change is applied. Needs Workit and DSH 0.3. |
+| Bring your own AI | vetted by Automagik | Third-party providers, each at the version Automagik vetted, at a pinned commit. Today that is AI subscriptions, from a reviewed fork: no install scripts, no telemetry, credentials in DSH's own store, the source read at that version. |
 
 ### Renamed
 
@@ -69,7 +72,7 @@ bun scripts/market.ts follow     # list the products' newer releases
 
 ## Adding a product
 
-A product joins with an entry in `products.json`: its repository, the path of its own DSH market index there, and the release to start after. Its own plugins are the git entries from its repository in that index: their folders must hold built, installable packages at each release, at the product's version. Its other entries are the add-ons it vetted; a git add-on must come from a repository the product lists under `vetted` (a reviewed fork), and `check` proves it like the products' own.
+A product joins with an entry in `products.json`: its repository, the path of its own DSH market index there, and the release to start after. Its own plugins are the git entries from its repository in that index: their folders must hold built, installable packages at each release, at the product's version. Its other entries are the add-ons it vetted; a git add-on must come from a repository the product lists under `vetted` (another of our own products, such as Genie or Workit, or a reviewed fork), and `check` proves it like the products' own.
 
 ## Every Omni is a market too
 
