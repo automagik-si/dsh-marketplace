@@ -19,7 +19,8 @@
       },
       "vetted": [
         "https://github.com/automagik-si/genie",
-        "https://github.com/automagik-genie/dsh-subscriptions"
+        "https://github.com/automagik-genie/dsh-subscriptions",
+        "https://github.com/automagik-si/workit"
       ]
     }
   ]
